@@ -18,6 +18,7 @@ set(SOURCES
 
     src/Assembler/ISAEntry.cpp
     src/Assembler/Lexer.cpp
+    src/Assembler/LexerUtils.cpp
     src/Assembler/Parser.cpp
     src/Assembler/Assembler.cpp
 
@@ -55,6 +56,7 @@ set(HEADERS
     inc/Assembler/ISAEntry.h
     inc/Assembler/OperandKind.h
     inc/Assembler/Lexer.h
+    inc/Assembler/LexerUtils.h
     inc/Assembler/ParsedNumber.h
     inc/Assembler/Parser.h
     inc/Assembler/LabelInfo.h
