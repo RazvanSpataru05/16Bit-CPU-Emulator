@@ -182,13 +182,13 @@ void Lexer::ConsumeSymbol(TokenType tokenType, std::string_view symbol)
 
 void Lexer::CheckMixedCase(const Token& token)
 {
-	if (token.type != TokenType::REGISTER && token.type != TokenType::MNEMONIC) return;
+	if (token.type != TokenType::REGISTER && token.type != TokenType::INSTRUCTION) return;
 
 	const std::string upperWord = Utils::String::ToUpper(token.value);
 
 	if (token.value == upperWord) return;
 
-	const std::string kind = token.type == TokenType::MNEMONIC ? "mnemonic" : "register";
+	const std::string kind = token.type == TokenType::INSTRUCTION ? "mnemonic" : "register";
 
 	AddWarning(std::format("Warning at line {}, column {}: {} '{}' is not uppercase. Consider {}.",
 		token.line, token.column, kind, token.value, upperWord), token.column);
@@ -210,8 +210,8 @@ Token Lexer::BuildToken(std::string_view word)
 	const uint32_t wordColumnStart = static_cast<uint32_t>(m_columnNumber - word.size());
 
 	if (reg16ToSelector.contains(upperWord)) return { TokenType::REGISTER, word, m_lineNumber, wordColumnStart };
-	if (ISA::IsMnemonic(upperWord)) return { TokenType::MNEMONIC, word, m_lineNumber, wordColumnStart };
-	if (upperWord == "DW") return { TokenType::DW, word, m_lineNumber, wordColumnStart };
+	if (ISA::IsMnemonic(upperWord)) return { TokenType::INSTRUCTION, word, m_lineNumber, wordColumnStart };
+	if (upperWord == "DW") return { TokenType::DIRECTIVE, word, m_lineNumber, wordColumnStart };
 
 	if (Utils::String::StartsLikeNumber(word))
 	{

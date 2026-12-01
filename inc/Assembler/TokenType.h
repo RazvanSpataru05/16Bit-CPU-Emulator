@@ -4,19 +4,56 @@
 
 enum class TokenType : uint16_t
 {
-	NONE = 0u,
+	INVALID = 0u,
 
-	MNEMONIC,
+	INSTRUCTION,
 	REGISTER, // AX - DX 
 	NUMBER,
+	STRING,
+	FLOAT,
+
+	DOLLAR, // current address
+	QUESTION, // unitialized value
 	NEW_LINE,
 	IDENTIFIER,
+
+	SIZE_SPECIFIER,		// BYTE, WORD, DWORD, QWORD, TWORD, OWORD, YWORD, ZWORD
+	JUMP_SPECIFIER,		// SHORT, NEAR, FAR, REL, ABS, STRICT
+	PREFIX,				// LOCK, REP, REPE, REPZ, REPNE, REPNZ, TIMES, O16, O32, A16, A32
 
 	// operators
 	PLUS,
 	MINUS,
 	STAR,
 	SLASH,
+	PERCENT,
+	DOUBLE_SLASH,
+	AMPERSAND,
+	PIPE,
+	CARET,
+	TILDE,
+	SHIFT_LEFT,
+	SHIFT_RIGHT,
+	SIGNED_SHIFT_LEFT,
+	SIGNED_SHIFT_RIGHT,
+
+	EQUAL,
+	DOUBLE_EQUAL,
+	NOT_EQUAL, // != or <>
+	LESS,
+	LESS_EQUAL,
+	GREATER,
+	GREATER_EQUAL,
+	EXCLAMATION,
+	DOUBLE_AMPERSAND,
+	DOUBLE_PIPE,
+	DOUBLE_CARET, // ^^ - logical XOR
+
+	// segmentation operators
+	SEG,
+	WRT,
+	LEFT_BRACE,
+	RIGHT_BRACE,
 
 	LEFT_PARAN,
 	RIGHT_PARAN,
@@ -27,7 +64,22 @@ enum class TokenType : uint16_t
 	COMMA,
 	DOT,
 
-	DW, // define word
+	/*
+	* DIRECTIVES:
+	* DB (Define Byte)
+	* DW (Define Word)
+	* DD (Define Double Word)
+	* DQ (Define Quad Word)
+	* RESB
+	* RESW
+	* EQU
+	* ORG
+	* SECTION
+	* BITS
+	* GLOBAL
+	* EXTERN
+	*/
+	DIRECTIVE, 
 
 	END_OF_FILE
 };

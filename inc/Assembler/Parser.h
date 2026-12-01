@@ -112,7 +112,7 @@ private:
 
 	const std::vector<std::pair<std::function<bool(const Token&)>, StatementHandler>> m_scanHandlers =
 	{
-		{[](const Token& token) {return token.type == TokenType::MNEMONIC;},
+		{[](const Token& token) {return token.type == TokenType::INSTRUCTION;},
 			[this]() {HandleMnemonicToken_Scan();}},
 
 		{[this](const Token& token) {return token.type == TokenType::IDENTIFIER;},
@@ -124,13 +124,13 @@ private:
 		{[](const Token& token) {return token.type == TokenType::DOT;},
 			[this]() {HandleDotToken();}},
 
-		{[](const Token& token) {return token.type == TokenType::DW;},
+		{[](const Token& token) {return token.type == TokenType::DIRECTIVE;},
 			[this]() {HandleDWToken_Scan();}}
 	};
 
 	const std::vector<std::pair<std::function<bool(const Token&)>, StatementHandler>> m_emitHandlers =
 	{
-		{[](const Token& token) {return token.type == TokenType::MNEMONIC;},
+		{[](const Token& token) {return token.type == TokenType::INSTRUCTION;},
 			[this]() {HandleMnemonicToken_Emit();}},
 
 		{[this](const Token& token) {return token.type == TokenType::IDENTIFIER;},
@@ -142,7 +142,7 @@ private:
 		{[](const Token& token) {return token.type == TokenType::DOT;},
 			[this]() {HandleDotToken();}},
 
-		{[](const Token& token) {return token.type == TokenType::DW;},
+		{[](const Token& token) {return token.type == TokenType::DIRECTIVE;},
 			[this]() {HandleDWToken_Emit();}}
 	};
 

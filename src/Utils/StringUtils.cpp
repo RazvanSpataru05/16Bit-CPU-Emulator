@@ -106,7 +106,7 @@ namespace Utils
 
 		std::string_view SlotToString(Slot slot)
 		{
-			switch (slot) 
+			switch (slot)
 			{
 			case Slot::NONE:					return "None";
 			case Slot::IN_OPCODE:				return "In Opcode";
@@ -124,7 +124,7 @@ namespace Utils
 			case SegmentOverride::ES:			return "ES";
 			case SegmentOverride::SS:			return "SS";
 			case SegmentOverride::DS:			return "DS";
-			case SegmentOverride::CS:			
+			case SegmentOverride::CS:
 			case SegmentOverride::NONE:			return "CS";
 			default:							return "ERROR";
 			}
@@ -134,26 +134,67 @@ namespace Utils
 		{
 			switch (token.type)
 			{
-			case TokenType::REGISTER:		return "register";
-			case TokenType::MNEMONIC:		return "mnemonic";
-			case TokenType::IDENTIFIER:		return "identifier";
-			case TokenType::NUMBER:			return "number";
-			case TokenType::NEW_LINE:		return "newline";
+			case TokenType::INVALID:			return "invalid";
+			case TokenType::REGISTER:			return "register";
+			case TokenType::INSTRUCTION:		return "instruction";
+			case TokenType::NUMBER:				return "number";
+			case TokenType::STRING:				return "string";
+			case TokenType::FLOAT:				return "float";
+			case TokenType::DOLLAR:				return "dollar";
+			case TokenType::QUESTION:			return "question";
+			case TokenType::NEW_LINE:			return "newline";
+			case TokenType::IDENTIFIER:			return "identifier";
 
-			case TokenType::LEFT_PARAN:		return "left paranthesis";
-			case TokenType::RIGHT_PARAN:	return "right paranthesis";
-			case TokenType::LEFT_BRACKET:	return "left bracket";
-			case TokenType::RIGHT_BRACKET:	return "right bracket";
+			case TokenType::SIZE_SPECIFIER:		return "size specifier";
+			case TokenType::JUMP_SPECIFIER:		return "jump specifier";
+			case TokenType::PREFIX:				return "prefix";
 
-			case TokenType::COLON:			return "colon";
-			case TokenType::COMMA:			return "comma";
-			case TokenType::DOT:			return "dot";
+			case TokenType::LEFT_PARAN:			return "left paranthesis";
+			case TokenType::RIGHT_PARAN:		return "right paranthesis";
+			case TokenType::LEFT_BRACKET:		return "left bracket";
+			case TokenType::RIGHT_BRACKET:		return "right bracket";
 
-			case TokenType::DW:				return "DW";
+			case TokenType::PLUS:				return "plus (+)";
+			case TokenType::MINUS:				return "minus (-)";
+			case TokenType::STAR:				return "star (*)";
+			case TokenType::SLASH:				return "slash (/)";
+			case TokenType::PERCENT:			return "percent (%)";
+			case TokenType::DOUBLE_SLASH:		return "double_slash (//)";
+			case TokenType::AMPERSAND:			return "ampersand (&)";
+			case TokenType::PIPE:				return "pipe (|)";
+			case TokenType::CARET:				return "caret (^)";
+			case TokenType::TILDE:				return "tilde (~)";
+			case TokenType::SHIFT_LEFT:			return "shift left (<<)";
+			case TokenType::SHIFT_RIGHT:		return "shift right (>>)";
+			case TokenType::SIGNED_SHIFT_LEFT:	return "signed shift left (<<<)";
+			case TokenType::SIGNED_SHIFT_RIGHT:	return "signed shift right (>>>)";
 
-			case TokenType::END_OF_FILE:	return "end of file";
+			case TokenType::EQUAL:				return "equal (=)";
+			case TokenType::DOUBLE_EQUAL:		return "double equal (==)";
+			case TokenType::NOT_EQUAL:			return "not equal (!= or <>)";
+			case TokenType::LESS:				return "less (<)";
+			case TokenType::LESS_EQUAL:			return "less equal (<=)";
+			case TokenType::GREATER:			return "greater (>)";
+			case TokenType::GREATER_EQUAL:		return "greater equal (>=)";
+			case TokenType::EXCLAMATION:		return "exclamation (!)";
+			case TokenType::DOUBLE_AMPERSAND:	return "double ampersand (&&)";
+			case TokenType::DOUBLE_PIPE:		return "double pipe (||)";
+			case TokenType::DOUBLE_CARET:		return "double caret (^^)";
 
-			default:						return "error";
+			case TokenType::SEG:				return "seg";
+			case TokenType::WRT:				return "write";
+			case TokenType::LEFT_BRACE:			return "left brace ({)";
+			case TokenType::RIGHT_BRACE:		return "right brace (})";
+
+			case TokenType::COLON:				return "colon";
+			case TokenType::COMMA:				return "comma";
+			case TokenType::DOT:				return "dot";
+
+			case TokenType::DIRECTIVE:			return "directive";
+
+			case TokenType::END_OF_FILE:		return "end of file";
+
+			default:							return "error";
 			}
 		}
 
