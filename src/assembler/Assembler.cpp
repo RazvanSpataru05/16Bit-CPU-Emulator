@@ -119,7 +119,7 @@ void Assembler::RunLexer(std::string_view sourceCode)
 
 	m_lexer.SetSourceCode(sourceCode);
 	m_lexer.Tokenize();
-	m_lexer.PrintTokenizedSourceCode();
+	m_lexer.PrintTokens();
 }
 
 void Assembler::RunParser()

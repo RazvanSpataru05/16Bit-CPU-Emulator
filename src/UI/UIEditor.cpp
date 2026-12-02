@@ -9,17 +9,17 @@ namespace UIEditor
 	{
 		struct GPView
 		{
-			const char* name = nullptr;
+			const char* name{ nullptr };
 			Reg16 full{};
 			Reg8 hi{};
 			Reg8 lo{};
 		};
 
 		constexpr GPView kGP[] = {
-			{"AX", Reg16::AX, Reg8::AH, Reg8::AL},
-			{"BX", Reg16::BX, Reg8::BH, Reg8::BL},
-			{"CX", Reg16::CX, Reg8::CH, Reg8::CL},
-			{"DX", Reg16::DX, Reg8::DH, Reg8::DL}
+			{ "AX", Reg16::AX, Reg8::AH, Reg8::AL },
+			{ "BX", Reg16::BX, Reg8::BH, Reg8::BL },
+			{ "CX", Reg16::CX, Reg8::CH, Reg8::CL },
+			{ "DX", Reg16::DX, Reg8::DH, Reg8::DL }
 		};
 
 		constexpr const char* ksegNames[] = { "ES", "CS", "SS", "DS" };
@@ -60,8 +60,8 @@ namespace UIEditor
 				{ "Stack Instructions Table",        "##stack_table",		FIRST_STACK_INSTRUCTION,		LAST_STACK_INSTRUCTION }
 		};
 
-		const size_t BUFFER_SIZE{ 8192 };
-		const size_t CONSOLE_BUFFER_SIZE{ 256 };
+		constexpr size_t BUFFER_SIZE{ 8192 };
+		constexpr size_t CONSOLE_BUFFER_SIZE{ 256 };
 
 		uint16_t currentPage{};
 
@@ -89,8 +89,8 @@ namespace UIEditor
 		ImGui::SetNextWindowPos(Utils::UI::CalcCPUStatePanelPos(), ImGuiCond_Always);
 		ImGui::SetNextWindowSize(Utils::UI::CalcCPUStatePanelSize(), ImGuiCond_Always);
 		const auto windowFlags = ImGuiWindowFlags_NoResize |
-								 ImGuiWindowFlags_NoMove |
-								 ImGuiWindowFlags_NoCollapse;
+			ImGuiWindowFlags_NoMove |
+			ImGuiWindowFlags_NoCollapse;
 
 		const auto& regFile = cpu.GetRegisterFile();
 		const auto& segmentReg = cpu.GetStatusRegister();
@@ -99,7 +99,7 @@ namespace UIEditor
 
 		ImGui::TextUnformatted(
 			Utils::String::TextFormat("CS:IP = {:04X}:{:04X} (Physical: 0x{:05X})",
-				regFile.CS(), cpu.GetIP(), 
+				regFile.CS(), cpu.GetIP(),
 				cpu.PhysAddr(regFile.CS(), cpu.GetIP()).index()).c_str());
 		ImGui::TextUnformatted(
 			Utils::String::TextFormat("Instruction Register: 0x{:02X}", cpu.GetIR()).c_str());
@@ -148,18 +148,18 @@ namespace UIEditor
 		ImGui::Text("\n");
 
 		const struct { const char* name; uint8_t value; } statusFlags[] = {
-			{"Carry Flag",			segmentReg.Carry() },
-			{"Parity Flag",			segmentReg.Parity() },
-			{"Auxiliary Flag",		segmentReg.Auxiliary() },
-			{"Zero Flag",			segmentReg.Zero() },
-			{"Sign Flag",			segmentReg.Sign() },
-			{"Overflow Flag",		segmentReg.Overflow() },
+			{ "Carry Flag",			segmentReg.Carry() },
+			{ "Parity Flag",			segmentReg.Parity() },
+			{ "Auxiliary Flag",		segmentReg.Auxiliary() },
+			{ "Zero Flag",			segmentReg.Zero() },
+			{ "Sign Flag",			segmentReg.Sign() },
+			{ "Overflow Flag",		segmentReg.Overflow() },
 		};
 
 		const struct { const char* name; uint8_t value; } controlFlags[] = {
-			{"Trap Flag",			segmentReg.Trap()},
-			{"Interrupt Flag",		segmentReg.Interrupt()},
-			{"Directional Flag",	segmentReg.Directional()}
+			{ "Trap Flag",			segmentReg.Trap() },
+			{ "Interrupt Flag",		segmentReg.Interrupt() },
+			{ "Directional Flag",	segmentReg.Directional() }
 		};
 
 		for (size_t i = 0; i < std::size(statusFlags); ++i)
@@ -177,35 +177,42 @@ namespace UIEditor
 
 		ImGui::TextUnformatted(Utils::String::TextFormat("Halted: {}",
 			cpu.GetHaltFlag() ? "yes" : "no").c_str());
-		
+
 		ImGui::End();
 	}
 
 	void DrawCodePanel(Emulator& emulator, AppConfig& config)
 	{
 		static char editorBuffer[BUFFER_SIZE];
-		const auto flags = ImGuiWindowFlags_NoResize |
-			ImGuiWindowFlags_NoMove |
-			ImGuiWindowFlags_NoCollapse |
-			ImGuiWindowFlags_NoTitleBar;
+		const auto flags = ImGuiWindowFlags_NoResize
+			| ImGuiWindowFlags_NoMove
+			| ImGuiWindowFlags_NoCollapse
+			| ImGuiWindowFlags_NoTitleBar;
 		ImGui::SetNextWindowPos(Utils::UI::CalcCodePanelPos(), ImGuiCond_Always);
 		ImGui::SetNextWindowSize(Utils::UI::CalcCodePanelSize(), ImGuiCond_Always);
-
 
 		ImGui::Begin("Code Panel", nullptr, flags);
 
 		ImGui::InputTextMultiline
-		("##editor", editorBuffer, IM_ARRAYSIZE(editorBuffer), Utils::UI::CalcTextEditorSize(), ImGuiInputTextFlags_AllowTabInput);
+		("##editor", editorBuffer, IM_ARRAYSIZE(editorBuffer),
+			Utils::UI::CalcTextEditorSize(), ImGuiInputTextFlags_AllowTabInput);
 
 		if (ImGui::Button("Assemble & Load"))
 		{
 			Logger::ClearLogFile();
 
-			std::vector<uint8_t> bytes = DataLoader::ParseHexValues(editorBuffer);
 			emulator.GetCPU().Reset();
 			emulator.GetCPU().GetMemoryUnit().Clear();
-			emulator.GetCPU().GetMemoryUnit().LoadBytesIntoMemory(bytes);
-			emulator.GetCPU().SetInstructionRegister();
+
+			Lexer lexer{ editorBuffer };
+			lexer.Tokenize();
+			lexer.PrintTokens();
+
+			//std::vector<uint8_t> bytes = DataLoader::ParseHexValues(editorBuffer);
+			//emulator.GetCPU().Reset();
+			//emulator.GetCPU().GetMemoryUnit().Clear();
+			//emulator.GetCPU().GetMemoryUnit().LoadBytesIntoMemory(bytes);
+			//emulator.GetCPU().SetInstructionRegister();
 		}
 
 		DrawOutput(emulator, config);
@@ -225,9 +232,9 @@ namespace UIEditor
 	{
 		ImGui::SetNextWindowPos(Utils::UI::CalcDissasemblyPanelPos(), ImGuiCond_Always);
 		ImGui::SetNextWindowSize(Utils::UI::CalcDissasemblyPanelSize(), ImGuiCond_Always);
-		const auto flags =	ImGuiWindowFlags_NoCollapse |
-							ImGuiWindowFlags_NoMove |
-							ImGuiWindowFlags_NoResize;
+		const auto flags = ImGuiWindowFlags_NoCollapse |
+			ImGuiWindowFlags_NoMove |
+			ImGuiWindowFlags_NoResize;
 
 		ImGui::Begin("Dissasembly Panel", nullptr, flags);
 
@@ -243,6 +250,7 @@ namespace UIEditor
 			{
 				return memoryUnit[cpu.PhysAddr(segment, offset)].value_or(0x00);
 			};
+
 		uint16_t offset = cpu.GetIP();
 		for (int line = 0; line < 32; ++line)
 		{
@@ -269,22 +277,22 @@ namespace UIEditor
 		ImGui::SetNextWindowPos(Utils::UI::CalcMemoryViewPos(), ImGuiCond_Always);
 		ImGui::SetNextWindowSize(Utils::UI::CalcMemoryViewSize(), ImGuiCond_Always);
 
-		const auto memoryFlags = ImGuiWindowFlags_NoResize 
-							   | ImGuiWindowFlags_NoMove
-							   | ImGuiWindowFlags_NoCollapse
-						       | ImGuiWindowFlags_NoTitleBar;
+		const auto memoryFlags = ImGuiWindowFlags_NoResize
+			| ImGuiWindowFlags_NoMove
+			| ImGuiWindowFlags_NoCollapse
+			| ImGuiWindowFlags_NoTitleBar;
 
 		ImGui::Begin("Memory View", nullptr, memoryFlags);
 		ImGui::Text(std::format("Memory View (Page {}/{})", currentPage, PAGE_COUNT - 1).c_str());
 		ImGui::SameLine(kSecondColumnX);
 		ImGui::Text(std::format("Current Segment: {}",
-					Utils::String::SegmentOverrideToString(emulator.GetCPU().GetSegmentOverride())).c_str());
+			Utils::String::SegmentOverrideToString(emulator.GetCPU().GetSegmentOverride())).c_str());
 
 		if (ImGui::Button("Prev"))
 		{
-			currentPage = (currentPage - 1) < 0 
-					    ? (PAGE_COUNT - 1)
-						: currentPage - 1;
+			currentPage = (currentPage - 1) < 0
+				? (PAGE_COUNT - 1)
+				: currentPage - 1;
 		}
 		ImGui::SameLine();
 
@@ -310,6 +318,8 @@ namespace UIEditor
 				{
 					ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, IM_COL32(0, 255, 0, 255));
 				}
+
+				// DO NOT DELETE: Used to highlight memory cells that are being read/written
 
 				//if (emulator.GetCPU().IsReadingInstruction()
 				//	&& index == emulator.GetCPU().ComputeAddress(emulator.GetCPU().GetIP() + 1))
@@ -482,8 +492,8 @@ namespace UIEditor
 			}
 
 			const auto consoleTabFlag = Utils::UI::ConsoleListTab(tab) ?
-										ImGuiTabItemFlags_None :
-										ImGuiTabItemFlags_SetSelected;
+				ImGuiTabItemFlags_None :
+				ImGuiTabItemFlags_SetSelected;
 			if (ImGui::BeginTabItem("Console", nullptr, consoleTabFlag))
 			{
 				if (ImGui::IsItemClicked())
