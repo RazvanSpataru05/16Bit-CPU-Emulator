@@ -71,7 +71,8 @@ void MemoryUnit::RestoreSnapshot()
 
 void MemoryUnit::LoadProgramIntoMemory(const Program& program)
 {
-	if (program.startAddress + program.addrValues.size() > m_memory.size() || program.addrValues.empty()) return;
+	if (program.startAddress + program.addrValues.size() > m_memory.size() 
+		|| program.addrValues.empty()) return;
 
 	m_snapshotData.assign(program.addrValues.begin(), program.addrValues.end());
 	m_snapshotCellType = program.memoryCellType;

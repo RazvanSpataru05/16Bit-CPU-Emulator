@@ -4,7 +4,7 @@ namespace ISA
 {
 	const ISAEntry* Find(const std::string& mnemonic)
 	{
-		auto it = s_opcodeTable.find(mnemonic);
+		const auto it = s_opcodeTable.find(mnemonic);
 		return it != s_opcodeTable.end() ? it->second : nullptr;
 	}
 

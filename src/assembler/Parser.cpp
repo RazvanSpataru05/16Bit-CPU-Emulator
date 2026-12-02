@@ -2,6 +2,39 @@
 
 using namespace ISA;
 
+namespace
+{
+	std::optional<uint8_t> RegIndex(const std::string& name)
+	{
+		static const std::unordered_map<std::string, uint8_t> table{
+			{ "AX", 0 },{ "CX", 1 },{ "DX", 2 },{ "BX", 3 },
+			{ "SP", 4 },{ "BP", 5 },{ "SI", 6 },{ "DI", 7 } };
+
+		const auto it = table.find(Utils::String::ToUpper(name));
+
+		if (it == table.end()) return std::nullopt;
+		return it->second;
+	}
+
+	static const std::map<std::pair<std::string, Form>, Enc> kEnc = {
+		{ { "MOV", Form::RegImm },{ 0xB8, true,  false, 2 } },
+		{ { "MOV", Form::RegReg },{ 0x89, false, true,  0 } },
+		{ { "ADD", Form::RegReg },{ 0x01, false, true,  0 } },
+		{ { "DEC", Form::Reg16 },{ 0x48, true,  false, 0 } },
+		{ { "JNZ", Form::Rel8 },{ 0x75, false, false, 1 } },
+		{ { "HLT", Form::None },{ 0xF4, false, false, 0 } } };
+
+	bool IsMnemonicName(const std::string& name)
+	{
+		const std::string up = Utils::String::ToUpper(name);
+		for (const auto& [key, _] : kEnc)
+		{
+			if (key.first == up) return true;
+		}
+		return false;
+	}
+}
+
 Parser::Parser(std::span<const Token> tokens) :
 	m_pos{ 0 },
 	m_currentAddress{ 0x0000 },
@@ -52,11 +85,11 @@ void Parser::AddLabels()
 	while (m_pos < m_tokens.size() && Peek().type != TokenType::END_OF_FILE)
 	{
 		const Token& currentToken = Peek();
-		auto it = std::find_if(m_scanHandlers.begin(), m_scanHandlers.end(), [currentToken](const auto& handler) {
+
+		if (auto it = std::find_if(m_scanHandlers.begin(), m_scanHandlers.end(), [currentToken](const auto& handler) {
 			return handler.first(currentToken);
 			});
-
-		if (it != m_scanHandlers.end())
+			it != m_scanHandlers.end())
 		{
 			it->second();
 		}
@@ -72,19 +105,17 @@ void Parser::AddLabels()
 
 void Parser::ParseTokens()
 {
-	AddLabels();
-	PrintLabels();
-
 	m_statements.clear();
 	m_errors.clear();
 	m_warnings.clear();
+
+	AddLabels();
+	PrintLabels();
 
 	m_pos = 0;
 	m_currentAddress = 0x0000;
 	m_startAddress = 0x0000;
 	m_currentStatementHasError = false;
-	m_seenHLT = false;
-	m_seenStartDirective = false;
 	ResetStatement();
 
 	Logger::AddInfoMessage("In Second Pass\n");
@@ -92,10 +123,10 @@ void Parser::ParseTokens()
 	{
 		const Token& currentToken = Peek();
 
-		auto it = std::find_if(m_emitHandlers.begin(), m_emitHandlers.end(), [currentToken](const auto& handler) {
+		if (auto it = std::find_if(m_emitHandlers.begin(), m_emitHandlers.end(), [currentToken](const auto& handler) {
 			return handler.first(currentToken);
 			});
-		if (it != m_emitHandlers.end())
+			it != m_emitHandlers.end())
 		{
 			it->second();
 		}
@@ -107,16 +138,6 @@ void Parser::ParseTokens()
 		}
 	}
 	Logger::AddInfoMessage("Out Second Pass\n");
-
-	CheckUnusedLabels();
-	if (!m_seenHLT)
-	{
-		AddWarning(std::format("Warning: no 'HLT' instruction found anywhere in the program."));
-	}
-	if (!m_seenStartDirective)
-	{
-		AddWarning(std::format("Warning: no '.start' directive found anywhere in the program. PC value will have default value 0x0000."));
-	}
 }
 
 void Parser::AddStatement()
@@ -139,19 +160,22 @@ void Parser::ResetStatement()
 	m_currentStatement.opcode = std::nullopt;
 	m_currentStatement.modRM = std::nullopt;
 
+	m_currentStatement.imm = 0u;
+	m_currentStatement.immBytes = 0u;
 	m_currentStatement.length = 0u;
 	m_currentStatement.operandCount = 0u;
 	m_currentStatement.address = 0x00000;
-	m_currentStatement.ISAEntry = nullptr;
+	m_currentStatement.entry = nullptr;
 }
 
 void Parser::PrintStatements() const noexcept
 {
+	std::cout << "Statements: " << m_statements.size() << '\n';
 	for (const auto& statement : m_statements)
 	{
-		if (statement.ISAEntry)
+		if (statement.entry)
 		{
-			Logger::AddInfoMessage(std::format("MNEMONIC: {}\n", statement.ISAEntry->mnemonic));
+			Logger::AddInfoMessage(std::format("MNEMONIC: {}\n", statement.entry->mnemonic));
 		}
 
 		if (statement.opcode.has_value())
@@ -160,17 +184,13 @@ void Parser::PrintStatements() const noexcept
 		}
 		Logger::AddInfoMessage("VALUE(S): ");
 
-		//for (size_t index = 0; index < statement.operandCount; ++index)
-		//{
-		//	Logger::AddInfoMessage(std::format("0x{}, ", static_cast<int>(statement.operands[index])));
-		//}
-
 		Logger::AddInfoMessage("\n\n");
 	}
 }
 
 void Parser::PrintLabels() const noexcept
 {
+	std::cout << "Labels: " << m_labels.size() << '\n';
 	Logger::AddInfoMessage(std::format("Labels: {}\n\n", m_labels.size()));
 	for (auto it = m_labels.begin(); it != m_labels.end(); it++)
 	{
@@ -179,37 +199,6 @@ void Parser::PrintLabels() const noexcept
 		Logger::AddInfoMessage(std::format("Line declaration: {}\n", static_cast<int>(it->second.lineDeclaration)));
 	}
 	Logger::AddInfoMessage("\n\n\n");
-}
-
-void Parser::HandleMnemonicToken_Emit()
-{
-	const ISA::ISAEntry* entry = ISA::Find(Utils::String::ToUpper(Peek().value));
-	if (!entry) return;
-
-	m_currentStatement.opcode = entry->opcode;
-	m_currentStatement.ISAEntry = entry;
-	m_currentStatement.operandCount = entry->size - 1;
-	m_currentStatement.address = m_currentAddress;
-
-	m_currentAddress += entry->size;
-
-	if (Utils::String::ToUpper(Peek().value) == "HLT")
-	{
-		m_seenHLT = true;
-	}
-
-	switch (entry->operatorKind)
-	{
-	case OperandKind::NONE: { Next(); break; }
-	case OperandKind::IMM_8: {		m_currentStatement;		break; }
-	case OperandKind::MEM: {		m_currentStatement;		break; }
-	case OperandKind::REG_16: {		m_currentStatement;		break; }
-	case OperandKind::REG_REG: {	m_currentStatement;		break; }
-	default: break;
-	}
-
-	ExpectEndOfStatement();
-	AddStatement();
 }
 
 void Parser::HandleDWToken_Emit()
@@ -230,9 +219,6 @@ void Parser::HandleDWToken_Emit()
 		const uint16_t address = m_labels.at(label).address;
 
 		m_currentStatement.address = m_currentAddress;
-		//m_currentStatement.operandCount = static_cast<uint8_t>(m_currentStatement.operands.size()); // the address of the word
-		//m_currentStatement.operands[0] = Operand();   // hi
-		//m_currentStatement.operands[1] = Operand(); // lo
 		AddStatement();
 	}
 	else if (Peek().type == TokenType::NUMBER)
@@ -243,8 +229,6 @@ void Parser::HandleDWToken_Emit()
 			const uint16_t address = static_cast<uint16_t>(parsedNumber.value);
 
 			m_currentStatement.address = address;
-			//m_currentStatement.operands[0] = Operand(); // hi byte
-			//m_currentStatement.operands[1] = Operand(); // lo byte
 			AddStatement();
 		}
 	}
@@ -257,35 +241,122 @@ void Parser::HandleDWToken_Emit()
 	}
 }
 
-void Parser::HandleMnemonicToken_Scan()
-{
-	const ISAEntry* entry = ISA::Find(Utils::String::ToUpper(Peek().value));
-	if (!entry)
-	{
-		ConsumeLine();
-		return;
-	}
-
-	m_currentAddress += entry->size;
-	Next();
-}
-
 void Parser::HandleIdentifierToken_Emit()
 {
-	Logger::AddInfoMessage("Found Identifier Token (Label) on Second Pass\n");
-	const std::string label = Utils::String::ToLower(Peek().value);
-
-	if (m_labels.find(label) == m_labels.end())
+	if (IsLabelDefinition())
 	{
-		AddError(std::format("Error at line {}, column {}: Undefined label '{}'.",
+		ConsumeLabel();
+	}
+	else
+	{
+		AddError(std::format("Error at line {}, column {}: Unexpected identifier '{}'.",
 			Peek().line, Peek().column, Peek().value));
 		ConsumeLine();
+	}
+}
+
+void Parser::HandleMnemonicToken_Scan()
+{
+	const std::string mnemonic = Utils::String::ToUpper(Peek().value);
+	Next();
+	const ParsedOperands o = ParseOperands();
+
+	if (o.ok)
+	{
+		const auto it = kEnc.find({ mnemonic, o.form });
+		if (it != kEnc.end())
+		{
+			m_currentAddress += 1 + (it->second.hasModRM ? 1 : 0) + it->second.immBytes;
+		}
+	}
+
+	ConsumeLine();
+	if (Peek().type == TokenType::NEW_LINE)
+	{
+		Next();
+	}
+}
+
+void Parser::HandleMnemonicToken_Emit()
+{
+	const std::string mnemonic = Utils::String::ToUpper(Peek().value);
+	Next();
+	const ParsedOperands o = ParseOperands();
+	if (!o.ok)
+	{
+		ConsumeLine();
+		if (Peek().type == TokenType::NEW_LINE)
+		{
+			Next();
+			
+		}
 		return;
 	}
-	m_currentAddress = m_labels.at(label).address;
-	m_currentStatement.address = m_currentAddress;
 
-	ConsumeLabel();
+	const auto it = kEnc.find({ mnemonic, o.form });
+	if (it == kEnc.end())
+	{
+		AddError(std::format("Error at line {}, column {}: unsupported instruction/operand '{}'.",
+			Peek().line, Peek().column, mnemonic));
+		ConsumeLine();
+		if (Peek().type == TokenType::NEW_LINE)
+		{
+			Next();
+		}
+		return;
+	}
+
+	const Enc& e = it->second;
+
+	Statement statement{};
+	statement.address = m_currentAddress;
+	statement.opcode = e.regInOpcode ? static_cast<uint8_t>(e.opcode + o.reg0) : e.opcode;
+	if (e.hasModRM)
+	{
+		statement.modRM = static_cast<uint8_t>(0xC0 | (o.reg1 << 3) | o.reg0);
+	}
+
+	statement.immBytes = e.immBytes;
+	statement.imm = o.imm;
+	statement.length = static_cast<uint8_t>(1 + (e.hasModRM ? 1 : 0) + e.immBytes);
+	statement.operandCount = statement.length - 1;
+
+	if (o.form == Form::Rel8)
+	{
+		const auto label = m_labels.find(o.label);
+		if (label == m_labels.end())
+		{
+			AddError(std::format("Error at line {}, column {}: Undefined label '{}'.",
+				Peek().line, Peek().column, o.label));
+			ConsumeLine();
+			if (Peek().type == TokenType::NEW_LINE)
+			{
+				Next();
+			}
+
+			return;
+		}
+		const int rel = static_cast<int>(label->second.address) - (static_cast<int>(m_currentAddress) + statement.length);
+		if (rel < -128 || rel > 127)
+		{
+			AddError(std::format("Error at line {}, column {}: rel8 target out of range.",
+				Peek().line, Peek().column));
+			ConsumeLine();
+			if (Peek().type == TokenType::NEW_LINE)
+			{
+				Next();
+			}
+
+			return;
+		}
+		statement.imm = static_cast<uint8_t>(rel);
+	}
+
+	m_currentStatement = statement;
+	m_currentAddress += statement.length;
+	ExpectEndOfStatement();
+	AddStatement();
+	ResetStatement();
 }
 
 void Parser::HandleOrgDirective()
@@ -306,50 +377,6 @@ void Parser::HandleOrgDirective()
 	}
 
 	m_currentAddress = parsedNumber.value;
-}
-
-void Parser::HandleStartDirective()
-{
-	Next();
-	
-	if (m_seenStartDirective)
-	{
-		AddError(std::format("Error at line {}, column {}: '.start' directive already defined.",
-			Peek().line, Peek().column));
-		ConsumeLine();
-		return;
-	}
-
-	if (Peek().type == TokenType::IDENTIFIER)
-	{
-		const std::string label = Utils::String::ToLower(Peek().value);
-		if (m_labels.find(label) == m_labels.end())
-		{
-			AddError(std::format("Error at line {}, column {}: Undefined label '{}'.",
-				Peek().line, Peek().column, Peek().value));
-			ConsumeLine();
-			return;
-		}
-		m_startAddress = m_labels.at(label).address;
-	}
-	else if (Peek().type == TokenType::NUMBER)
-	{
-		ParsedNumber parsedNumber = ConsumeNumber();
-		if (!CheckNumericLimit<uint16_t>(parsedNumber))
-		{
-			ConsumeLine();
-			return;
-		}
-		m_startAddress = parsedNumber.value;
-	}
-	else
-	{
-		AddError(std::format("Error at line {}, column {}: expected identifier or 16-bit address. Found {}.",
-			Peek().line, Peek().column, Utils::String::TokenTypeToString(Peek())));
-		ConsumeLine();
-		return;
-	}
-	m_seenStartDirective = true;
 }
 
 void Parser::HandleNewLineToken()
@@ -425,91 +452,6 @@ void Parser::HandleIdentifierToken_Scan()
 	}
 }
 
-//std::array<Operand, 2> Parser::ConsumeImm8()
-//{
-//	std::array<Operand, 2> operand{};
-//	Next(); // go to imm8 value
-//
-//	ParsedNumber parsedNumber = ConsumeNumber();
-//	if (!CheckNumericLimit<uint16_t>(parsedNumber)) return {};
-//
-//	operand[0] = Operand();   //static_cast<uint16_t>(parsedNumber.value);
-//	Next(); // go to newline or end of file
-//
-//	return operand;
-//}
-//
-//std::array<Operand, 2> Parser::ConsumeAddr16()
-//{
-//	std::array<Operand, 2> operands{};
-//	uint16_t address{};
-//	const Token& token = Next(); // go to addr
-//
-//	if (token.type == TokenType::IDENTIFIER)
-//	{
-//		const std::string label = Utils::String::ToLower(Peek().value);
-//		if (!m_labels.contains(label))
-//		{
-//			AddError(std::format("Error at line {}, {}: undefined label '{}'.",
-//				Peek().line, Peek().column, Peek().value));
-//			ConsumeLine();
-//
-//			return {};
-//		}
-//		else
-//		{
-//			address = m_labels.at(label).address;
-//			m_labels.at(label).used = true;
-//			Next(); // go to newline or end of file
-//		}
-//
-//	}
-//	else if (token.type == TokenType::NUMBER)
-//	{
-//		ParsedNumber parsedNumber = ConsumeNumber();
-//		if (!CheckNumericLimit<uint16_t>(parsedNumber)) return {};
-//
-//		address = static_cast<uint16_t>(parsedNumber.value);
-//		Next();
-//	}
-//	else
-//	{
-//		AddError(std::format("Error at line {}, column {}: expected 16-bit address or label, found {}.",
-//			token.line, token.column, Utils::String::TokenTypeToString(token)));
-//		ConsumeLine();
-//
-//		return {};
-//	}
-//
-//	operands[0] = Operand(); //static_cast<uint16_t>(address >> 8); // hi part
-//	operands[1] = Operand(); //static_cast<uint16_t>(address & 0xFF); // lo part
-//
-//	return operands;
-//}
-//
-//std::array<Operand, 2> Parser::ConsumeReg()
-//{
-//	std::array<Operand, 2> operands{};
-//	operands[0] = Operand(); //ConsumeSelector();
-//
-//	return operands;
-//}
-//
-//std::array<Operand, 2> Parser::ConsumeRegReg()
-//{
-//	std::array<Operand, 2> operands{};
-//
-//	operands[0] = Operand(); //ConsumeSelector();
-//	if (m_currentStatementHasError) return operands;
-//
-//	ExpectComma();
-//	if (m_currentStatementHasError) return operands;
-//
-//	operands[1] = Operand(); //ConsumeSelector();
-//
-//	return operands;
-//}
-
 void Parser::ExpectEndOfStatement()
 {
 	if (Peek().type != TokenType::NEW_LINE && Peek().type != TokenType::END_OF_FILE)
@@ -547,18 +489,6 @@ void Parser::ExpectColon()
 		AddError(std::format("Error at line {}, column {}: expected ':' after label definition, found {}.",
 			Peek().line, Peek().column, Utils::String::TokenTypeToString(Peek())));
 		ConsumeLine();
-	}
-}
-
-void Parser::CheckUnusedLabels()
-{
-	for (const auto& [label, info] : m_labels)
-	{
-		if (!info.used)
-		{
-			AddWarning(std::format("Warning at line {}: label '{}' is defined but never used.",
-				info.lineDeclaration, label));
-		}
 	}
 }
 
@@ -655,4 +585,80 @@ void Parser::ConsumeLine()
 		Next();
 	}
 	Logger::AddInfoMessage("CONSUME LINE finished\n");
+}
+
+ParsedOperands Parser::ParseOperands()
+{
+	ParsedOperands operands{};
+
+	const auto fail = [&](const std::string& what) -> ParsedOperands
+		{
+			AddError(std::format("Error at line {}, column {}: {}.",
+				Peek().line, Peek().column, what));
+			ConsumeLine();
+			operands.ok = false;
+			return operands;
+		};
+
+	if (Peek().type == TokenType::NEW_LINE || Peek().type == TokenType::END_OF_FILE)
+	{
+		return operands;
+	}
+
+	const Token first = Peek();
+
+	if (first.type == TokenType::REGISTER)
+	{
+		const auto r0 = RegIndex(first.value);
+		if (!r0) return fail("Unknown register '" + first.value + "'");
+
+		operands.reg0 = *r0;
+		Next();
+
+		if (Peek().type != TokenType::COMMA)
+		{
+			operands.form = Form::Reg16;
+			return operands;
+		}
+		Next();
+
+		const Token second = Peek();
+		if (second.type == TokenType::REGISTER)
+		{
+			const auto r1 = RegIndex(second.value);
+			if (!r1) return fail("Unknown register '" + second.value + "'");
+
+			operands.reg1 = *r1;
+			operands.form = Form::RegReg;
+			Next();
+		}
+		else if (second.type == TokenType::NUMBER)
+		{
+			const ParsedNumber parsedNumber = ConsumeNumber();
+			if (!CheckNumericLimit<uint16_t>(parsedNumber))
+			{
+				operands.ok = false;
+				ConsumeLine();
+				return operands;
+			}
+			operands.imm = static_cast<uint16_t>(parsedNumber.value);
+			operands.form = Form::RegImm;
+			Next();
+		}
+		else
+		{
+			return fail("Expected register or number after ','");
+		}
+		return operands;
+	}
+
+	if (first.type == TokenType::IDENTIFIER)
+	{
+		operands.label = Utils::String::ToLower(first.value);
+		operands.form = Form::Rel8;
+		Next();
+		return operands;
+	}
+
+	return fail("Invalid operand '" + first.value + "'");
 }

@@ -206,7 +206,24 @@ namespace UIEditor
 
 			Lexer lexer{ editorBuffer };
 			lexer.Tokenize();
+
+			std::cout << "---------------------------------------------------------------------\n";
+			std::cout << "                       LEXER TOKENS                                  \n";
+			std::cout << "---------------------------------------------------------------------\n";
+
 			lexer.PrintTokens();
+
+			Parser parser{ lexer.GetTokens() };
+			parser.ParseTokens();
+
+			std::cout << "---------------------------------------------------------------------\n";
+			std::cout << "                   PARSER STATEMENTS                                 \n";
+			std::cout << "---------------------------------------------------------------------\n";
+
+			parser.PrintStatements();
+
+			//Program program = DataLoader::ParseStatements(parser.GetStatements(), parser.GetStartAddress());
+			//emulator.GetCPU().GetMemoryUnit().LoadProgramIntoMemory(program);
 
 			//std::vector<uint8_t> bytes = DataLoader::ParseHexValues(editorBuffer);
 			//emulator.GetCPU().Reset();

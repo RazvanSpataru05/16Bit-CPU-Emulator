@@ -21,3 +21,9 @@ uint20_t uint20_t::operator-(uint32_t rhs)
 {
 	return uint20_t(m_value - rhs);
 }
+
+std::ostream& operator<<(std::ostream& out, uint20_t value)
+{
+	out << value.index();
+	return out;
+}

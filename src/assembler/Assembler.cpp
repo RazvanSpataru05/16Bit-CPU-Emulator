@@ -77,7 +77,7 @@ void Assembler::SortWarnings() noexcept
 std::vector<uint8_t> Assembler::Encode(const Statement& statement)
 {
 	// TODO: add checks if entry is nullptr to check if the statement holds a word or actual instruction
-	const auto* entry = statement.ISAEntry;
+	const auto* entry = statement.entry;
 	uint8_t opcode = entry->opcode;
 	uint8_t mod = 0b11, reg = 0, rm = 0;
 	std::vector<uint8_t> imm;

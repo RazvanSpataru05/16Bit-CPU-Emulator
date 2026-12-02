@@ -3,6 +3,7 @@
 #include "Utils/Constants.h"
 
 #include <functional>
+#include <ostream>
 
 class uint20_t
 {
@@ -25,6 +26,8 @@ public:
 	constexpr bool operator==(uint20_t rhs) const { return m_value == rhs.index(); };
 	uint20_t operator+(uint32_t rhs);
 	uint20_t operator-(uint32_t rhs);
+
+	friend std::ostream& operator<<(std::ostream& out, uint20_t value);
 
 private:
 	uint32_t m_value;

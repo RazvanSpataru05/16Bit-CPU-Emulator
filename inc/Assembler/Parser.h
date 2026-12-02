@@ -24,29 +24,26 @@ public:
 	Parser() = default;
 	Parser(std::span<const Token> tokens);
 
-	Parser(Parser&&) = default;
-	Parser& operator=(Parser&&) = default;
-
-	void AddLabels();
 	void ParseTokens();
 
 	bool ParserErrors() const noexcept;
 
-	uint16_t GetStartAddress()									const noexcept;
-
-	std::span<const Statement>			GetStatements()			const noexcept;
-	std::span<const AssemblerError>		GetErrors()				const noexcept;
-	std::span<const AssemblerWarning>	GetWarnings()			const noexcept;
+	[[nodiscard]] uint16_t								GetStartAddress()		const noexcept;
+	[[nodiscard]] std::span<const Statement>			GetStatements()			const noexcept;
+	[[nodiscard]] std::span<const AssemblerError>		GetErrors()				const noexcept;
+	[[nodiscard]] std::span<const AssemblerWarning>		GetWarnings()			const noexcept;
 
 	void SetTokens(std::span<const Token> tokens);
 
 	void ResetStatement();
-	void PrintStatements() const noexcept;
-	void PrintLabels() const noexcept;
+	void PrintStatements()	const noexcept;
+	void PrintLabels()		const noexcept;
 
 private:
 	Parser(const Parser&) = delete;
 	Parser& operator=(const Parser&) = delete;
+
+	void AddLabels();
 
 private:
 
@@ -64,12 +61,6 @@ private:
 
 	// directive handlers
 	void HandleOrgDirective();
-	void HandleStartDirective();
-
-	//std::array<Operand, 2> ConsumeImm8();
-	//std::array<Operand, 2> ConsumeAddr16();
-	//std::array<Operand, 2> ConsumeReg();
-	//std::array<Operand, 2> ConsumeRegReg();
 
 	void AddStatement();
 	void AddError(std::string_view message);
@@ -79,7 +70,6 @@ private:
 	void ExpectComma();
 	void ExpectColon();
 
-	void CheckUnusedLabels();
 	void ConsumeLabel();
 	bool IsLabelDefinition() const;
 
@@ -93,62 +83,61 @@ private:
 	template <typename T>
 	bool CheckNumericLimit(const ParsedNumber& parsedNumber);
 
+	ParsedOperands ParseOperands();
+
 private:
 	std::vector<Token> m_tokens;
 	std::vector<AssemblerError> m_errors;
 	std::vector<AssemblerWarning> m_warnings;
 	std::unordered_map<std::string, LabelInfo> m_labels;
 
-	uint16_t m_startAddress{ 0x0000 };
-	uint16_t m_currentAddress{ 0x0000 };
+	uint16_t m_startAddress{};
+	uint16_t m_currentAddress{};
 	size_t m_pos{};
 
-	bool m_currentStatementHasError{ false };
-	bool m_seenHLT{ false };
-	bool m_seenStartDirective{ false };
+	bool m_currentStatementHasError{};
 
 	Statement m_currentStatement;
 	std::vector<Statement> m_statements;
 
 	const std::vector<std::pair<std::function<bool(const Token&)>, StatementHandler>> m_scanHandlers =
 	{
-		{[](const Token& token) {return token.type == TokenType::INSTRUCTION;},
-			[this]() {HandleMnemonicToken_Scan();}},
+		{ [](const Token& token) {return token.type == TokenType::INSTRUCTION;},
+			[this]() {HandleMnemonicToken_Scan();} },
 
-		{[this](const Token& token) {return token.type == TokenType::IDENTIFIER;},
-			[this]() {HandleIdentifierToken_Scan();}},
+		{ [](const Token& token) {return token.type == TokenType::IDENTIFIER;},
+			[this]() {HandleIdentifierToken_Scan();} },
 
-		{[](const Token& token) {return token.type == TokenType::NEW_LINE;},
-			[this]() {HandleNewLineToken();}},
+		{ [](const Token& token) {return token.type == TokenType::NEW_LINE;},
+			[this]() {HandleNewLineToken();} },
 
-		{[](const Token& token) {return token.type == TokenType::DOT;},
-			[this]() {HandleDotToken();}},
+		{ [](const Token& token) {return token.type == TokenType::DOT;},
+			[this]() {HandleDotToken();} },
 
-		{[](const Token& token) {return token.type == TokenType::DIRECTIVE;},
-			[this]() {HandleDWToken_Scan();}}
+		{ [](const Token& token) {return token.type == TokenType::DIRECTIVE;},
+			[this]() {HandleDWToken_Scan();} }
 	};
 
 	const std::vector<std::pair<std::function<bool(const Token&)>, StatementHandler>> m_emitHandlers =
 	{
-		{[](const Token& token) {return token.type == TokenType::INSTRUCTION;},
-			[this]() {HandleMnemonicToken_Emit();}},
+		{ [](const Token& token) {return token.type == TokenType::INSTRUCTION;},
+			[this]() {HandleMnemonicToken_Emit();} },
 
-		{[this](const Token& token) {return token.type == TokenType::IDENTIFIER;},
-			[this]() {HandleIdentifierToken_Emit();}},
+		{ [this](const Token& token) {return token.type == TokenType::IDENTIFIER;},
+			[this]() {HandleIdentifierToken_Emit();} },
 
-		{[](const Token& token) {return token.type == TokenType::NEW_LINE;},
-			[this]() {HandleNewLineToken();}},
+		{ [](const Token& token) {return token.type == TokenType::NEW_LINE;},
+			[this]() {HandleNewLineToken();} },
 
-		{[](const Token& token) {return token.type == TokenType::DOT;},
-			[this]() {HandleDotToken();}},
+		{ [](const Token& token) {return token.type == TokenType::DOT;},
+			[this]() {HandleDotToken();} },
 
-		{[](const Token& token) {return token.type == TokenType::DIRECTIVE;},
-			[this]() {HandleDWToken_Emit();}}
+		{ [](const Token& token) {return token.type == TokenType::DIRECTIVE;},
+			[this]() {HandleDWToken_Emit();} }
 	};
 
 	const std::unordered_map<std::string_view, std::function<void()>> m_directiveHandlers = {
-		{"org", [this]() {HandleOrgDirective();}},
-		{"start", [this]() {HandleStartDirective();}}
+		{ "org", [this]() {HandleOrgDirective();} }
 	};
 };
 
