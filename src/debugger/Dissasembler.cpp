@@ -1,5 +1,7 @@
 #include "Debugger/Dissasembler.h"
 
+#include <iostream>
+
 namespace
 {
 	constexpr std::array<std::string_view, 8> kReg8 = { "AL", "CL", "DL", "BL", "AH", "CH", "DH", "BH" };
@@ -83,18 +85,19 @@ Dissasembler::Dissasembler()
 		Set(0x50 + r, "PUSH", Reg160p);
 		Set(0x58 + r, "POP", Reg160p);
 		Set(0xB0 + r, "MOV", Reg80p, Ib);
-		Set(0xBB + r, "MOV", Reg160p, Iv);
+		Set(0xB8 + r, "MOV", Reg160p, Iv);
 	}
 
-	constexpr std::array<std::string_view, 16> jcc = {
+	constexpr std::array<const std::string_view, 16> conditionedJumps = {
 		"JO", "JNO", "JB", "JNB",
 		"JZ", "JNZ", "JBE", "JA",
 		"JS", "JNS", "JPE", "JPO"
 		"JL", "JGE", "JLE", "JG"
 	};
+
 	for (int i = 0; i < 16; ++i)
 	{
-		Set(0x70 + i, jcc[i], Jb);
+		Set(0x70 + i, conditionedJumps[i], Jb);
 	}
 
 	Set(0x80, {}, Eb, Ib, Group::Grp1);
@@ -159,10 +162,13 @@ void Dissasembler::Set(int opcode, std::string_view mnemonic, Operand op1, Opera
 	m_table[static_cast<size_t>(opcode)] = { mnemonic, op1, op2, group };
 }
 
-DecodedInstruction Dissasembler::Decode(uint16_t offset, const ReadFn& read) const
+DecodedInstruction Dissasembler::Decode(uint16_t offset, const ReadFn& read, uint8_t opcode) const
 {
 	uint16_t pos = offset;
-	const auto fetch8 = [&]() -> uint8_t { return read(pos++); };
+	const auto fetch8 = [&]() -> uint8_t
+		{ 
+			return read(pos++);
+		};
 	const auto fetch16 = [&]() -> uint16_t
 		{
 			const uint8_t lo = read(pos++);
@@ -170,7 +176,7 @@ DecodedInstruction Dissasembler::Decode(uint16_t offset, const ReadFn& read) con
 			return static_cast<uint16_t>((hi << 8) | lo);
 		};
 
-	std::string prefix;
+	std::string prefix{};
 	std::string_view segOverride{};
 
 	for (int i = 0; i < 4; ++i)
@@ -186,10 +192,11 @@ DecodedInstruction Dissasembler::Decode(uint16_t offset, const ReadFn& read) con
 
 	const std::string segText = segOverride.empty() ? std::string{} : std::string(segOverride) + ":";
 
-	const uint8_t opcode = fetch8();
 	const InstructionDef& def = m_table[opcode];
 	if (def.mnemonic.empty() && def.group == Group::None)
 	{
+		std::cout << "empty mnemonic\n";
+		std::cout << "opcode: " << std::hex << static_cast<int>(opcode) << '\n';
 		return { std::format("DB 0x{:02X}", read(offset)), 1 };
 	}
 
@@ -200,12 +207,14 @@ DecodedInstruction Dissasembler::Decode(uint16_t offset, const ReadFn& read) con
 	{
 		const uint8_t modrm = fetch8();
 		mod = modrm >> 6;
-		reg = (modrm >> 3) & 7;
-		rm = modrm & 7;
+		reg = (modrm >> 3) & 0b111;
+		rm = modrm & 0b111;
 
 		if (mod != 3)
 		{
-			std::string inner;
+			std::string inner{};
+
+
 			if (mod == 0 && rm == 6)
 			{
 				inner = std::format("0x{:04x}", fetch16());
@@ -257,11 +266,13 @@ DecodedInstruction Dissasembler::Decode(uint16_t offset, const ReadFn& read) con
 			case Operand::Iv:	return std::format("0x{:04X}", fetch16());
 			case Operand::Jb:
 			{
+				++pos;
 				const int8_t relative = static_cast<int8_t>(fetch8());
 				return std::format("0x{:04X}", static_cast<uint16_t>(pos + relative));
 			}
 			case Operand::Jv:
 			{
+				++pos;
 				const uint16_t relative = fetch16();
 				return std::format("0x:{:04x}", static_cast<uint16_t>(pos + relative));
 			}
@@ -277,9 +288,9 @@ DecodedInstruction Dissasembler::Decode(uint16_t offset, const ReadFn& read) con
 				const uint16_t addr = fetch16();
 				return std::format("{}[0x{:04X}", segText, addr);
 			}
-			case Operand::Reg80p:	return std::string(kReg8[opcode & 7]);
-			case Operand::Reg160p:	return std::string(kReg16[opcode & 7]);
-			case Operand::SegOp:	return std::string(kSeg[(opcode >> 3) & 3]);
+			case Operand::Reg80p:	return std::string(kReg8[opcode & 0b111]);
+			case Operand::Reg160p:	return std::string(kReg16[opcode & 0b111]);
+			case Operand::SegOp:	return std::string(kSeg[(opcode >> 3) & 0b011]);
 			case Operand::AL:		return "AL";
 			case Operand::AX:		return "AX";
 			case Operand::CL:		return "CL";

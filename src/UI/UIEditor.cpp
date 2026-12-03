@@ -222,14 +222,16 @@ namespace UIEditor
 
 			parser.PrintStatements();
 
-			//Program program = DataLoader::ParseStatements(parser.GetStatements(), parser.GetStartAddress());
-			//emulator.GetCPU().GetMemoryUnit().LoadProgramIntoMemory(program);
+			emulator.GetCPU().Reset();
+			emulator.GetCPU().GetMemoryUnit().Clear();
+			////emulator.GetCPU().GetMemoryUnit().LoadBytesIntoMemory(bytes);
+			
+			Program program = DataLoader::ParseStatements(parser.GetStatements(), parser.GetStartAddress());
+			emulator.GetCPU().GetMemoryUnit().LoadProgramIntoMemory(program);
+
+			emulator.GetCPU().SetInstructionRegister();
 
 			//std::vector<uint8_t> bytes = DataLoader::ParseHexValues(editorBuffer);
-			//emulator.GetCPU().Reset();
-			//emulator.GetCPU().GetMemoryUnit().Clear();
-			//emulator.GetCPU().GetMemoryUnit().LoadBytesIntoMemory(bytes);
-			//emulator.GetCPU().SetInstructionRegister();
 		}
 
 		DrawOutput(emulator, config);
@@ -265,17 +267,23 @@ namespace UIEditor
 		const uint16_t segment = cpu.GetRegisterFile().CS();
 		const auto readByte = [&](uint16_t offset) -> uint8_t
 			{
+				if (!memoryUnit[cpu.PhysAddr(segment, offset)])
+				{
+					std::cout << "no value at " << std::hex << static_cast<int>(offset) << '\n';
+				}
+
 				return memoryUnit[cpu.PhysAddr(segment, offset)].value_or(0x00);
 			};
 
 		uint16_t offset = cpu.GetIP();
-		for (int line = 0; line < 32; ++line)
+		for (DissasemblyLine instruction : memoryUnit.GetInstructions())
 		{
-			const DecodedInstruction ins = dissasembler.Decode(offset, readByte);
+			const DecodedInstruction ins = dissasembler.Decode(instruction.address.offset(segment),
+				readByte, instruction.opcode);
 
-			ImGui::PushStyleColor(ImGuiCol_Text, offset == cpu.GetIP() ? IM_COL32(0, 255, 0, 255)
+			ImGui::PushStyleColor(ImGuiCol_Text, instruction.address.offset(segment) == cpu.GetIP() ? IM_COL32(0, 255, 0, 255)
 				: IM_COL32(255, 255, 255, 255));
-			ImGui::Text("%04X  %s", offset, ins.text.c_str());
+			ImGui::Text("%04X  %s", instruction.address.offset(segment), ins.text.c_str());
 			ImGui::PopStyleColor();
 
 			offset = static_cast<uint16_t>(offset + ins.length);

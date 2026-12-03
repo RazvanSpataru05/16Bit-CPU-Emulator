@@ -33,6 +33,11 @@ uint16_t MemoryUnit::GetStartAddress() const noexcept
 	return m_startAddress;
 }
 
+std::span<const DissasemblyLine> MemoryUnit::GetInstructions() const noexcept
+{
+	return m_instructions;
+}
+
 uint8_t MemoryUnit::Read(uint20_t address) const noexcept
 {
 	return m_memory[address.index()].value_or(0x00);
@@ -49,6 +54,7 @@ void MemoryUnit::Clear() noexcept
 {
 	std::fill(m_memory.begin(), m_memory.end(), std::nullopt);
 	m_memoryCellType.clear();
+	m_instructions.clear();
 	m_hasData = false;
 }
 
@@ -58,15 +64,16 @@ void MemoryUnit::RestoreSnapshot()
 	std::copy(m_bytes.begin(), m_bytes.end(), m_memory.begin());
 	m_hasData = true;
 
-	//for (const auto& addrVal : m_snapshotData)
-	//{
-	//	m_memory[addrVal.address.index()] = addrVal.value;
-	//	if (addrVal.value != 0x00)
-	//	{
-	//		m_hasData = true;
-	//	}
-	//}
-	//m_memoryCellType = m_snapshotCellType;
+	for (const auto& addrVal : m_snapshotData)
+	{
+		if (addrVal.isInstruction)
+		{
+			m_instructions.emplace_back(addrVal.address, addrVal.value);
+		}
+
+		m_memory[addrVal.address.index()] = addrVal.value;
+	}
+	m_memoryCellType = m_snapshotCellType;
 }
 
 void MemoryUnit::LoadProgramIntoMemory(const Program& program)
@@ -79,6 +86,11 @@ void MemoryUnit::LoadProgramIntoMemory(const Program& program)
 
 	for (const auto& addrVal : program.addrValues)
 	{
+		if (addrVal.isInstruction)
+		{
+			m_instructions.emplace_back(DissasemblyLine(addrVal.address, addrVal.value));
+		}
+
 		m_memory[addrVal.address.index()] = addrVal.value;
 	}
 

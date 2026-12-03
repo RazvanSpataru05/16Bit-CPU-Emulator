@@ -17,7 +17,8 @@ public:
 	uint20_t(uint20_t&&) = default;
 	uint20_t& operator=(uint20_t&&) = default;
 
-	constexpr uint32_t index() const { return m_value; };
+	[[nodiscard]] constexpr uint32_t index() const { return m_value; };
+	[[nodiscard]] constexpr uint16_t offset(uint16_t segment) const { return m_value - (segment * 16); };
 
 	uint20_t& operator++();
 	uint20_t& operator++(int);

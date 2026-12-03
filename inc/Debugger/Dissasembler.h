@@ -12,10 +12,11 @@ class Dissasembler
 {
 public:
 	using ReadFn = std::function<uint8_t(uint16_t)>;
+	using RegFn = std::function<uint16_t(uint8_t)>;
 
 	explicit Dissasembler();
 
-	[[nodiscard]] DecodedInstruction Decode(uint16_t offset, const ReadFn& read) const;
+	[[nodiscard]] DecodedInstruction Decode(uint16_t offset, const ReadFn& read, uint8_t opcode) const;
 	[[nodiscard]] const InstructionDef& GetInstructionDef(uint8_t index) const noexcept;
 
 private:

@@ -26,7 +26,7 @@ std::vector<uint8_t> DataLoader::ParseHexValuesFromFile(const std::filesystem::p
 
 std::vector<uint8_t> DataLoader::ParseHexValues(const std::string& code)
 {
-	std::vector<uint8_t> bytes;
+	std::vector<uint8_t> bytes{};
 	std::stringstream ss(code);
 	unsigned temp{};
 
@@ -48,17 +48,30 @@ Program DataLoader::ParseStatements(std::span<const Statement> statements, uint1
 	{
 		uint20_t address = statement.address;
 
-		// this is an instruction
-		for (uint8_t byte : Assembler::Encode(statement))
+		program.addrValues.emplace_back(address, *statement.opcode, true);
+
+		if (statement.modRM)
 		{
-			++address;
-			program.addrValues.push_back({ address, byte });
-			program.memoryCellType.insert({ address, MemoryCellType::DATA });
+			program.addrValues.emplace_back(++address, *statement.modRM, false);
+		}
+
+		for (uint8_t i = 0; i < statement.immBytes; ++i)
+		{
+			program.addrValues.emplace_back(++address,
+				static_cast<uint8_t>((statement.imm >> (8 * i)) & 0xFF), false);
 		}
 	}
+
+	std::cout << "address values: " << program.addrValues.size() << '\n';
+	for (AddressValue val : program.addrValues)
+	{
+		std::cout << std::hex << static_cast<int>(val.value) << ' ';
+	}
+
 	if (values.size() < Utils::Constants::MEMORY_SIZE)
 	{
 		return program;
 	}
+
 	return Program();
 }
