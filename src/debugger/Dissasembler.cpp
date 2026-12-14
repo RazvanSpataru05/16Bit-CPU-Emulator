@@ -195,8 +195,6 @@ DecodedInstruction Dissasembler::Decode(uint16_t offset, const ReadFn& read, uin
 	const InstructionDef& def = m_table[opcode];
 	if (def.mnemonic.empty() && def.group == Group::None)
 	{
-		std::cout << "empty mnemonic\n";
-		std::cout << "opcode: " << std::hex << static_cast<int>(opcode) << '\n';
 		return { std::format("DB 0x{:02X}", read(offset)), 1 };
 	}
 
@@ -213,7 +211,6 @@ DecodedInstruction Dissasembler::Decode(uint16_t offset, const ReadFn& read, uin
 		if (mod != 3)
 		{
 			std::string inner{};
-
 
 			if (mod == 0 && rm == 6)
 			{
@@ -263,7 +260,11 @@ DecodedInstruction Dissasembler::Decode(uint16_t offset, const ReadFn& read, uin
 			case Operand::Sw:	return std::string(kSeg[reg & 3]);
 			case Operand::Ib:	return std::format("0x{:02X}", fetch8());
 			case Operand::IbSx: return std::format("0x{:04X}", static_cast<uint16_t>(static_cast<int8_t>(fetch8())));
-			case Operand::Iv:	return std::format("0x{:04X}", fetch16());
+			case Operand::Iv:
+			{
+				fetch16();
+				return std::format("0x{:04X}", fetch16());
+			}
 			case Operand::Jb:
 			{
 				++pos;
